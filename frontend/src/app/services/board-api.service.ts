@@ -32,7 +32,7 @@ export class BoardApiService {
         return 'http://localhost:3000';
       }
     }
-    return 'http://localhost:3000';
+    return 'https://boardflow-5f62.onrender.com';
   }
 
   private loadTheme(): ThemeMode {

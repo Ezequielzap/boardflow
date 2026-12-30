@@ -12,6 +12,12 @@ Aplicación web Full-Stack de pizarrón virtual inspirada en la simplicidad de P
 
 ---
 
+## Despliegue en Producción
+
+- **API REST y WebSockets (Render):** [https://boardflow-5f62.onrender.com/api/health](https://boardflow-5f62.onrender.com/api/health)
+
+---
+
 ## Funcionalidades Principales
 
 ### 1. Motor de Dibujo Estilo Paint en Canvas 2D
