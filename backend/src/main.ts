@@ -10,13 +10,17 @@ async function bootstrap() {
   app.use(json({ limit: '12mb' }));
   app.use(urlencoded({ extended: true, limit: '12mb' }));
 
-  const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:4200')
+  const rawOrigins = (process.env.FRONTEND_URL || '*').trim();
+  const allowedOrigins = rawOrigins
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
 
   app.enableCors({
-    origin: allowedOrigins.length > 0 ? allowedOrigins : true,
+    origin:
+      rawOrigins === '*' || allowedOrigins.includes('*')
+        ? true
+        : allowedOrigins,
     credentials: true,
   });
 
