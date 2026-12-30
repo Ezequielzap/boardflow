@@ -68,7 +68,23 @@ export class BoardSocketService {
       });
 
       socket.on('board:presence', (users: PresenceUser[]) => {
-        this.participants.set(users || []);
+        const list = users || [];
+        this.participants.set(list);
+        const activeIds = new Set(list.map((u) => u.socketId));
+        this.remoteCursors.update((map) => {
+          const next: Record<string, RemoteCursor> = {};
+          for (const [id, cursor] of Object.entries(map)) {
+            if (activeIds.has(id)) next[id] = cursor;
+          }
+          return next;
+        });
+        this.remotePreviews.update((map) => {
+          const next: Record<string, BoardElement> = {};
+          for (const [id, el] of Object.entries(map)) {
+            if (activeIds.has(id)) next[id] = el;
+          }
+          return next;
+        });
       });
 
       socket.on('board:cursor', (cursor: RemoteCursor) => {

@@ -6,39 +6,42 @@
         <img src="favicon.svg" alt="BoardFlow" class="mini-logo" />
       </button>
 
-      @if (role() === 'owner') {
-        <input
-          type="text"
-          class="board-title-input"
-          [ngModel]="title()"
-          (ngModelChange)="title.set($event)"
-          (blur)="saveTitle()"
-          (keydown.enter)="$any($event.target).blur()"
-          maxlength="80"
-          aria-label="Nombre de la pizarra"
-        />
-      } @else {
-        <span class="board-title-text">{{ title() }}</span>
-      }
+      @if (!loading() && !accessError()) {
+        @if (role() === 'owner') {
+          <input
+            type="text"
+            class="board-title-input"
+            [ngModel]="title()"
+            (ngModelChange)="title.set($event)"
+            (blur)="saveTitle()"
+            (keydown.enter)="$any($event.target).blur()"
+            maxlength="80"
+            aria-label="Nombre de la pizarra"
+          />
+        } @else {
+          <span class="board-title-text">{{ title() }}</span>
+        }
 
-      @if (role() === 'viewer') {
-        <span class="status-badge shared">Solo ver</span>
-      }
+        @if (role() === 'viewer') {
+          <span class="status-badge shared">Solo ver</span>
+        }
 
-      @if (canEdit()) {
-        <span class="save-indicator">
-          @if (saveStatus() === 'saving') {
-            Guardando...
-          } @else if (saveStatus() === 'error') {
-            Error
-          } @else {
-            Guardado
-          }
-        </span>
+        @if (canEdit()) {
+          <span class="save-indicator">
+            @if (saveStatus() === 'saving') {
+              Guardando...
+            } @else if (saveStatus() === 'error') {
+              Error
+            } @else {
+              Guardado
+            }
+          </span>
+        }
       }
     </div>
 
     <!-- HERRAMIENTAS + COLOR Y GROSOR -->
+    @if (!loading() && !accessError()) {
     <div class="toolbar-center" role="toolbar" aria-label="Herramientas del pizarrón">
       @if (canEdit()) {
         <button type="button" class="tool-btn" [class.active]="activeTool() === 'select'" (click)="selectTool('select')" title="Seleccionar, mover, estirar o arrastrar cuadro (V)">
@@ -227,9 +230,12 @@
         }
       }
     </div>
+    } @else {
+      <div></div>
+    }
 
     <div class="topbar-right">
-      @if (socket.participants().length > 1) {
+      @if (!loading() && !accessError() && socket.participants().length > 1) {
         <div class="popover-anchor">
           <button
             type="button"
@@ -260,7 +266,7 @@
         </div>
       }
 
-      @if (canEdit()) {
+      @if (!loading() && !accessError() && canEdit()) {
         <button type="button" class="icon-btn" [disabled]="!canUndo()" (click)="undo()" title="Deshacer (Ctrl+Z)">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
         </button>
@@ -272,9 +278,11 @@
         </button>
       }
 
-      <button type="button" class="icon-btn" (click)="exportPng()" title="Exportar pizarra como imagen PNG">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      </button>
+      @if (!loading() && !accessError()) {
+        <button type="button" class="icon-btn" (click)="exportPng()" title="Exportar pizarra como imagen PNG">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </button>
+      }
 
       <button type="button" class="icon-btn" (click)="api.toggleTheme()" [title]="api.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'">
         @if (api.theme() === 'dark') {
@@ -284,7 +292,7 @@
         }
       </button>
 
-      @if (role() === 'owner') {
+      @if (!loading() && !accessError() && role() === 'owner') {
         <button type="button" class="invite-btn" (click)="openInviteModal()">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
           <span>Invitar</span>

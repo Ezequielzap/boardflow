@@ -263,6 +263,7 @@ export class BoardsGateway implements OnGatewayDisconnect {
         });
         socket?.leave(room);
         this.participants.delete(socketId);
+        this.server.to(room).emit('board:cursor:leave', { socketId });
       } else {
         const nextRole: BoardRole = sharingMode === 'edit' ? 'editor' : 'viewer';
         participant.role = nextRole;
