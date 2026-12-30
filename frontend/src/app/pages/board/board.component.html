@@ -1,0 +1,566 @@
+<div class="board-shell" (click)="closePopovers()">
+  <!-- BARRA SUPERIOR ESTILO PAINT -->
+  <header class="topbar" (click)="$event.stopPropagation()">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn" (click)="goHome()" title="Volver al inicio">
+        <img src="favicon.svg" alt="BoardFlow" class="mini-logo" />
+      </button>
+
+      @if (role() === 'owner') {
+        <input
+          type="text"
+          class="board-title-input"
+          [ngModel]="title()"
+          (ngModelChange)="title.set($event)"
+          (blur)="saveTitle()"
+          (keydown.enter)="$any($event.target).blur()"
+          maxlength="80"
+          aria-label="Nombre de la pizarra"
+        />
+      } @else {
+        <span class="board-title-text">{{ title() }}</span>
+      }
+
+      @if (role() === 'viewer') {
+        <span class="status-badge shared">Solo ver</span>
+      }
+
+      @if (canEdit()) {
+        <span class="save-indicator">
+          @if (saveStatus() === 'saving') {
+            Guardando...
+          } @else if (saveStatus() === 'error') {
+            Error
+          } @else {
+            Guardado
+          }
+        </span>
+      }
+    </div>
+
+    <!-- HERRAMIENTAS + COLOR Y GROSOR -->
+    <div class="toolbar-center" role="toolbar" aria-label="Herramientas del pizarrón">
+      @if (canEdit()) {
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'select'" (click)="selectTool('select')" title="Seleccionar, mover, estirar o arrastrar cuadro (V)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+        </button>
+      }
+
+      <button type="button" class="tool-btn" [class.active]="activeTool() === 'hand'" (click)="selectTool('hand')" title="Mover lienzo (H o barra espaciadora)">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      </button>
+
+      @if (canEdit()) {
+        <span class="sep"></span>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'pen'" (click)="selectTool('pen')" title="Lápiz (P)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'eraser'" (click)="selectTool('eraser')" title="Goma de borrar (E)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'bucket'" (click)="selectTool('bucket')" title="Balde de pintura — rellena figura o fondo completo (B)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z"/></svg>
+        </button>
+
+        <span class="sep"></span>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'line'" (click)="selectTool('line')" title="Línea (L)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="19" x2="19" y2="5"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'arrow'" (click)="selectTool('arrow')" title="Flecha (A)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="10 5 19 5 19 14"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'rect'" (click)="selectTool('rect')" title="Rectángulo (R)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'ellipse'" (click)="selectTool('ellipse')" title="Círculo / Elipse (O)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+        </button>
+
+        <span class="sep"></span>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'text'" (click)="selectTool('text')" title="Texto (T)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" [class.active]="activeTool() === 'sticky'" (click)="selectTool('sticky')" title="Nota adhesiva / Post-it (S)">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+        </button>
+
+        <button type="button" class="tool-btn" (click)="triggerImageUpload()" title="Subir imagen al pizarrón">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+        </button>
+        <input
+          #imageInput
+          type="file"
+          accept="image/*"
+          hidden
+          (change)="onImageFileSelected($event)"
+        />
+
+        <span class="sep"></span>
+
+        <!-- BOTON DESPLEGABLE 1: COLOR (CUADRADOS FUERTES + BOTON "+") -->
+        <div class="popover-anchor">
+          <button
+            type="button"
+            class="dropdown-btn"
+            [class.open]="openPopover() === 'color'"
+            (click)="togglePopover('color', $event)"
+            title="Cambiar color"
+          >
+            <span class="color-square-preview" [style.background]="currentColorPreview()"></span>
+            <span class="dropdown-label">Color</span>
+          </button>
+
+          @if (openPopover() === 'color') {
+            <div class="nav-popover color-popover">
+              @if (activeTool() === 'sticky') {
+                <div class="pop-title">Color de nota</div>
+                <div class="pop-swatches">
+                  @for (c of stickyColors; track c) {
+                    <button
+                      type="button"
+                      class="swatch-sq"
+                      [style.background]="c"
+                      [class.active]="activeStickyColor() === c"
+                      (click)="pickColor(c)"
+                    ></button>
+                  }
+                </div>
+              } @else {
+                <div class="pop-title">Colores</div>
+                <div class="pop-swatches">
+                  @for (c of inkColors; track c.value) {
+                    <button
+                      type="button"
+                      class="swatch-sq"
+                      [style.background]="c.value === 'auto' ? (api.theme() === 'dark' ? '#ffffff' : '#000000') : c.value"
+                      [class.active]="activeColor() === c.value"
+                      [title]="c.label"
+                      (click)="pickColor(c.value)"
+                    ></button>
+                  }
+                  <label class="custom-plus-btn" title="Personalizar color">
+                    <input
+                      type="color"
+                      [value]="activeColor() === 'auto' ? '#ff0000' : activeColor()"
+                      (input)="activeColor.set($any($event.target).value)"
+                    />
+                    <span>+</span>
+                  </label>
+                </div>
+
+                @if (canvasBg()) {
+                  <button type="button" class="reset-bg-btn" (click)="resetCanvasBackground()">
+                    Restablecer color de fondo
+                  </button>
+                }
+              }
+            </div>
+          }
+        </div>
+
+        <!-- BOTON DESPLEGABLE 2: GROSOR (HASTA 150 PX) -->
+        <div class="popover-anchor">
+          <button
+            type="button"
+            class="dropdown-btn"
+            [class.open]="openPopover() === 'size'"
+            (click)="togglePopover('size', $event)"
+            title="Cambiar grosor (1 a 150 px)"
+          >
+            <span class="size-preview-dot" [style.width.px]="strokeWidth() > 14 ? 14 : strokeWidth() + 3" [style.height.px]="strokeWidth() > 14 ? 14 : strokeWidth() + 3"></span>
+            <span class="dropdown-label">{{ strokeWidth() }}px</span>
+          </button>
+
+          @if (openPopover() === 'size') {
+            <div class="nav-popover size-popover">
+              <div class="pop-title">Grosor ({{ strokeWidth() }} px)</div>
+              <div class="size-presets">
+                @for (s of strokeSizes; track s.value) {
+                  <button
+                    type="button"
+                    class="size-btn"
+                    [class.active]="strokeWidth() === s.value"
+                    [title]="s.label"
+                    (click)="strokeWidth.set(s.value)"
+                  >
+                    {{ s.value }}
+                  </button>
+                }
+              </div>
+              <input
+                type="range"
+                class="size-slider"
+                min="1"
+                max="150"
+                [ngModel]="strokeWidth()"
+                (ngModelChange)="strokeWidth.set(+$event)"
+              />
+            </div>
+          }
+        </div>
+
+        <!-- ACCIONES DE SELECCION: COPIAR, PEGAR, ELIMINAR -->
+        @if (hasSelection()) {
+          <span class="sep"></span>
+          <button type="button" class="action-pill" (click)="copySelection()" title="Copiar selección (Ctrl+C)">
+            Copiar
+          </button>
+        }
+        @if (hasClipboard()) {
+          <button type="button" class="action-pill" (click)="pasteClipboard()" title="Pegar (Ctrl+V)">
+            Pegar
+          </button>
+        }
+        @if (hasSelection()) {
+          <button type="button" class="delete-pill" (click)="deleteSelected()" title="Eliminar selección (Supr)">
+            Eliminar
+          </button>
+        }
+      }
+    </div>
+
+    <div class="topbar-right">
+      @if (socket.participants().length > 1) {
+        <div class="popover-anchor">
+          <button
+            type="button"
+            class="presence-pill"
+            (click)="togglePopover('users', $event)"
+            title="Personas conectadas en la pizarra"
+          >
+            <span class="live-dot"></span>
+            <span>{{ socket.participants().length }}</span>
+          </button>
+
+          @if (openPopover() === 'users') {
+            <div class="nav-popover users-popover">
+              <div class="pop-title">Conectados ({{ socket.participants().length }})</div>
+              <div class="users-list">
+                @for (u of socket.participants(); track u.socketId) {
+                  <div class="user-row">
+                    <span class="user-dot" [style.background]="u.color"></span>
+                    <span class="user-name">{{ u.nickname }}</span>
+                    <span class="user-role">
+                      {{ u.role === 'owner' ? 'Creador' : (u.role === 'editor' ? 'Edita' : 'Solo ver') }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      @if (canEdit()) {
+        <button type="button" class="icon-btn" [disabled]="!canUndo()" (click)="undo()" title="Deshacer (Ctrl+Z)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" class="icon-btn" [disabled]="!canRedo()" (click)="redo()" title="Rehacer (Ctrl+Y)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+        </button>
+        <button type="button" class="icon-btn danger" (click)="clearBoard()" title="Limpiar toda la pizarra">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+      }
+
+      <button type="button" class="icon-btn" (click)="exportPng()" title="Exportar pizarra como imagen PNG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+
+      <button type="button" class="icon-btn" (click)="api.toggleTheme()" [title]="api.theme() === 'dark' ? 'Modo claro' : 'Modo oscuro'">
+        @if (api.theme() === 'dark') {
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        } @else {
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        }
+      </button>
+
+      @if (role() === 'owner') {
+        <button type="button" class="invite-btn" (click)="openInviteModal()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+          <span>Invitar</span>
+        </button>
+      }
+    </div>
+  </header>
+
+  <!-- BARRA CONTEXTUAL DE TEXTO (ESTILO PAINT — APARECE AL ELEGIR TEXTO O SELECCIONAR UN TEXTO) -->
+  @if (showTextToolbar()) {
+    <div class="text-ribbon" (click)="$event.stopPropagation()">
+      <div class="ribbon-group">
+        <span class="ribbon-label">Fuente</span>
+        <select
+          class="font-select"
+          [ngModel]="textFontFamily()"
+          (ngModelChange)="updateTextOption({ fontFamily: $event })"
+          aria-label="Tipografía"
+        >
+          @for (f of popularFonts; track f) {
+            <option [value]="f" [style.fontFamily]="f">{{ f }}</option>
+          }
+        </select>
+
+        <select
+          class="size-select"
+          [ngModel]="textFontSize()"
+          (ngModelChange)="updateTextOption({ fontSize: +$event })"
+          aria-label="Tamaño en píxeles"
+        >
+          @for (px of fontSizePresets; track px) {
+            <option [value]="px">{{ px }} px</option>
+          }
+        </select>
+
+        <input
+          type="number"
+          class="size-number"
+          min="8"
+          max="150"
+          [ngModel]="textFontSize()"
+          (ngModelChange)="updateTextOption({ fontSize: +$event })"
+          title="Tamaño exacto (8 a 150 px)"
+        />
+      </div>
+
+      <span class="ribbon-sep"></span>
+
+      <div class="ribbon-group">
+        <button
+          type="button"
+          class="fmt-btn bold-btn"
+          [class.active]="textBold()"
+          (click)="updateTextOption({ fontBold: !textBold() })"
+          title="Negrita"
+        >
+          N
+        </button>
+        <button
+          type="button"
+          class="fmt-btn italic-btn"
+          [class.active]="textItalic()"
+          (click)="updateTextOption({ fontItalic: !textItalic() })"
+          title="Cursiva"
+        >
+          K
+        </button>
+        <button
+          type="button"
+          class="fmt-btn underline-btn"
+          [class.active]="textUnderline()"
+          (click)="updateTextOption({ fontUnderline: !textUnderline() })"
+          title="Subrayado"
+        >
+          S
+        </button>
+      </div>
+
+      <span class="ribbon-sep"></span>
+
+      <div class="ribbon-group">
+        <span class="ribbon-label">Fondo</span>
+        <button
+          type="button"
+          class="bg-mode-btn"
+          [class.active]="!textOpaque()"
+          (click)="updateTextOption({ textOpaque: false })"
+        >
+          Transparente
+        </button>
+        <button
+          type="button"
+          class="bg-mode-btn"
+          [class.active]="textOpaque()"
+          (click)="updateTextOption({ textOpaque: true })"
+        >
+          Opaco
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- LIENZO PRINCIPAL -->
+  <main class="canvas-stage">
+    @if (loading()) {
+      <div class="center-state">Cargando pizarra...</div>
+    } @else if (accessError()) {
+      <div class="center-state">
+        <div class="blocked-card">
+          <h2>Acceso restringido</h2>
+          <p>{{ accessError() }}</p>
+          <button type="button" class="primary-btn" (click)="goHome()">Crear mi propia pizarra</button>
+        </div>
+      </div>
+    } @else {
+      <canvas
+        #boardCanvas
+        class="board-canvas"
+        [style.cursor]="canvasCursor()"
+        (pointerdown)="onPointerDown($event)"
+        (pointermove)="onPointerMove($event)"
+        (pointerup)="onPointerUp($event)"
+        (dblclick)="onDoubleClick($event)"
+        (wheel)="onWheel($event)"
+      ></canvas>
+
+      <!-- CURSORES EN VIVO -->
+      <div class="cursors-layer" aria-hidden="true">
+        @for (c of visibleRemoteCursors(); track c.socketId) {
+          <div
+            class="remote-cursor"
+            [style.transform]="'translate(' + c.screenX + 'px, ' + c.screenY + 'px)'"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" [attr.fill]="c.color">
+              <path d="M4 2l16 9-7 2-3 8L4 2z" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+            </svg>
+            <span class="cursor-name" [style.background]="c.color">{{ c.nickname }}</span>
+          </div>
+        }
+      </div>
+
+      <!-- EDITOR DE TEXTO / POST-IT EN LINEA -->
+      @if (inlineEditor(); as editor) {
+        <textarea
+          #inlineTextarea
+          class="inline-editor"
+          [class.sticky-mode]="editor.type === 'sticky'"
+          [style.left.px]="editor.screenX"
+          [style.top.px]="editor.screenY"
+          [style.background]="editor.type === 'sticky' ? editor.fillColor : (textOpaque() ? (api.theme() === 'dark' ? '#1e293b' : '#ffffff') : 'transparent')"
+          [style.color]="editor.type === 'sticky' ? '#0f172a' : (editor.color === 'auto' ? (api.theme() === 'dark' ? '#ffffff' : '#000000') : editor.color)"
+          [style.fontFamily]="editor.type === 'text' ? textFontFamily() : 'Segoe UI, sans-serif'"
+          [style.fontSize.px]="editor.type === 'text' ? textFontSize() * zoom() : 15"
+          [style.fontWeight]="editor.type === 'text' && textBold() ? '700' : '400'"
+          [style.fontStyle]="editor.type === 'text' && textItalic() ? 'italic' : 'normal'"
+          [style.textDecoration]="editor.type === 'text' && textUnderline() ? 'underline' : 'none'"
+          [ngModel]="editor.text"
+          (ngModelChange)="inlineEditor.set({ ...editor, text: $event })"
+          (blur)="commitInlineEditor()"
+          placeholder="Escribí acá..."
+        ></textarea>
+      }
+
+      <!-- CONTROLES DE ZOOM -->
+      <div class="zoom-bar">
+        <button type="button" class="zoom-btn" (click)="zoomBy(-0.15)" title="Alejar">−</button>
+        <button type="button" class="zoom-value" (click)="resetZoom()" title="Restablecer vista">
+          {{ (zoom() * 100).toFixed(0) }}%
+        </button>
+        <button type="button" class="zoom-btn" (click)="zoomBy(0.15)" title="Acercar">+</button>
+      </div>
+    }
+  </main>
+
+  <!-- MODAL DE APODO PARA INVITADOS -->
+  @if (needsNickname()) {
+    <div class="modal-backdrop">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>Unirse a "{{ title() }}"</h2>
+        </div>
+        <p class="modal-desc">
+          Elegí un apodo corto para que los demás vean tu cursor en tiempo real ({{ role() === 'editor' ? 'podés dibujar y editar' : 'modo solo lectura' }}).
+        </p>
+        <form class="nick-form" (ngSubmit)="confirmGuestNickname()">
+          <input
+            type="text"
+            class="nick-input"
+            placeholder="Tu nombre o apodo (ej: Ezequiel)"
+            [ngModel]="guestNickname()"
+            (ngModelChange)="guestNickname.set($event)"
+            name="guestNickname"
+            maxlength="24"
+            autofocus
+          />
+          <button type="submit" class="primary-btn">Entrar a la pizarra</button>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- MODAL DE INVITACION SIMPLIFICADO (2 CASILLEROS + LINK) -->
+  @if (inviteModalOpen()) {
+    <div class="modal-backdrop" (click)="closeInviteModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h2>Invitar a esta pizarra</h2>
+          <button type="button" class="close-btn" (click)="closeInviteModal()">×</button>
+        </div>
+
+        <p class="modal-desc">
+          Elegí qué permisos tienen las personas que entren con el enlace:
+        </p>
+
+        <div class="perm-checks">
+          <label class="check-card" [class.checked]="sharingMode() !== 'private'">
+            <input
+              type="checkbox"
+              [checked]="sharingMode() !== 'private'"
+              [disabled]="updatingSharing()"
+              (change)="onToggleCanView($any($event.target).checked)"
+            />
+            <div class="check-copy">
+              <strong>Ver</strong>
+              <span>Pueden abrir el enlace y ver tus cambios en tiempo real.</span>
+            </div>
+          </label>
+
+          <label class="check-card" [class.checked]="sharingMode() === 'edit'">
+            <input
+              type="checkbox"
+              [checked]="sharingMode() === 'edit'"
+              [disabled]="updatingSharing()"
+              (change)="onToggleCanDraw($any($event.target).checked)"
+            />
+            <div class="check-copy">
+              <strong>Dibujar</strong>
+              <span>También pueden dibujar, subir imágenes y mover elementos.</span>
+            </div>
+          </label>
+        </div>
+
+        @if (sharingMode() !== 'private') {
+          <div class="invite-link-box">
+            <label>Enlace de invitación</label>
+            <div class="link-row">
+              <input type="text" [value]="inviteUrl()" readonly />
+              <button type="button" class="copy-btn" (click)="copyInviteLink()">
+                {{ linkCopied() ? 'Copiado' : 'Copiar' }}
+              </button>
+            </div>
+            <div class="link-footer-actions">
+              <button
+                type="button"
+                class="revoke-btn"
+                [disabled]="updatingSharing()"
+                (click)="regenerateInviteLink()"
+              >
+                Generar nuevo enlace
+              </button>
+              <button
+                type="button"
+                class="revoke-btn"
+                [disabled]="updatingSharing()"
+                (click)="changeSharingMode('private')"
+              >
+                Desactivar invitación
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="invite-off-note">
+            La invitación está desactivada. Marcá <strong>Ver</strong> o <strong>Dibujar</strong> para generar el enlace.
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

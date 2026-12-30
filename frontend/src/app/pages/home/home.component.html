@@ -1,0 +1,130 @@
+<div class="home-shell">
+  <header class="home-header">
+    <div class="brand">
+      <img src="favicon.svg" alt="BoardFlow" class="brand-logo" />
+      <span class="brand-name">BoardFlow</span>
+    </div>
+
+    <button
+      type="button"
+      class="theme-link"
+      (click)="api.toggleTheme()"
+    >
+      {{ api.theme() === 'dark' ? 'Tema claro' : 'Tema oscuro' }}
+    </button>
+  </header>
+
+  <main class="home-main">
+    <div class="home-grid">
+      <!-- COLUMNA IZQUIERDA: ACCION PRINCIPAL + RECIENTES -->
+      <div class="home-left">
+        <section class="intro">
+          <h1>Pizarrón online</h1>
+
+          <div class="hand-callout">
+            <svg class="callout-arrow" width="38" height="24" viewBox="0 0 42 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 22C9 11 21 8 36 10"/>
+              <path d="M30 5L37 10L30 15"/>
+            </svg>
+            <p class="hand-text">Dibujá, organizá ideas e invitá solo si vos querés.</p>
+          </div>
+
+          <form class="create-row" (ngSubmit)="createNewBoard()">
+            <input
+              type="text"
+              class="title-input"
+              placeholder="Nombre de la pizarra (opcional)"
+              [ngModel]="boardTitle()"
+              (ngModelChange)="boardTitle.set($event)"
+              name="boardTitle"
+              maxlength="80"
+            />
+            <button type="submit" class="create-btn" [disabled]="creating()">
+              {{ creating() ? 'Creando...' : 'Crear pizarra' }}
+            </button>
+          </form>
+
+          @if (error()) {
+            <p class="error-text">{{ error() }}</p>
+          }
+        </section>
+
+        @if (recentBoards().length > 0) {
+          <section class="recent">
+            <div class="recent-header">Recientes</div>
+            <ul class="recent-list">
+              @for (item of recentBoards(); track item.boardId) {
+                <li class="recent-row" (click)="openBoard(item.boardId)">
+                  <span class="recent-name">{{ item.title }}</span>
+                  <span class="recent-right">
+                    <span class="recent-id">{{ item.boardId }}</span>
+                    <button
+                      type="button"
+                      class="remove-btn"
+                      title="Quitar de recientes"
+                      (click)="removeRecent(item.boardId, $event)"
+                    >
+                      ×
+                    </button>
+                  </span>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+
+      <!-- COLUMNA DERECHA: ESCENA DE PIZARRON CON POST-ITS Y TRAZOS A MANO -->
+      <aside class="board-sketch" aria-hidden="true">
+        <!-- Diagrama de bloques dibujado a mano (arriba derecha) -->
+        <svg class="doodle doodle-flow" width="128" height="74" viewBox="0 0 130 76" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 29L36 28L37 49L9 50Z"/>
+          <path d="M43 34L73 17"/>
+          <path d="M66 15L74 16L70 23"/>
+          <path d="M43 43L73 56"/>
+          <path d="M69 49L74 56L66 58"/>
+          <path d="M80 7L118 6L117 25L81 26Z"/>
+          <path d="M81 47L118 46L117 65L80 66Z"/>
+        </svg>
+
+        <!-- Nota adhesiva amarilla -->
+        <div class="sticky sticky-yellow">
+          <svg class="sticky-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <p>Simple como Paint: lápiz, goma, figuras, flechas, texto, notas adhesivas e imágenes.</p>
+        </div>
+
+        <!-- Flecha curva de amarilla -> celeste -->
+        <svg class="doodle doodle-arc-top" width="96" height="58" viewBox="0 0 96 58" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 12C38 6 66 20 84 48"/>
+          <path d="M74 45L85 50L85 37"/>
+        </svg>
+
+        <!-- Barras dibujadas a mano (izquierda centro) -->
+        <svg class="doodle doodle-bars" width="76" height="54" viewBox="0 0 76 54" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 8L46 7L46 15L6 16Z"/>
+          <path d="M22 23L68 22L68 30L22 31Z"/>
+          <path d="M6 38L44 37L44 45L6 46Z"/>
+        </svg>
+
+        <!-- Nota adhesiva celeste -->
+        <div class="sticky sticky-blue">
+          <svg class="sticky-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <p>Privada por defecto; nadie entra hasta que habilitás el enlace de invitación.</p>
+        </div>
+
+        <!-- Nota adhesiva verde -->
+        <div class="sticky sticky-green">
+          <svg class="sticky-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <p>Guardado automático: cerrá y volvé cuando quieras sin perder nada.</p>
+        </div>
+
+        <!-- Flecha curva inferior + garabato -->
+        <svg class="doodle doodle-arc-bottom" width="104" height="82" viewBox="0 0 104 82" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 52C44 54 66 36 74 10"/>
+          <path d="M64 17L75 8L79 21"/>
+          <path d="M36 62L66 56L46 70L78 68"/>
+        </svg>
+      </aside>
+    </div>
+  </main>
+</div>
