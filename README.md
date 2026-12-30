@@ -14,6 +14,7 @@ Aplicación web Full-Stack de pizarrón virtual inspirada en la simplicidad de P
 
 ## Despliegue en Producción
 
+- **Aplicación Web (Vercel):** [https://boardflow-app.vercel.app/](https://boardflow-app.vercel.app/)
 - **API REST y WebSockets (Render):** [https://boardflow-5f62.onrender.com/api/health](https://boardflow-5f62.onrender.com/api/health)
 
 ---
