@@ -193,7 +193,7 @@
                     class="size-btn"
                     [class.active]="strokeWidth() === s.value"
                     [title]="s.label"
-                    (click)="strokeWidth.set(s.value)"
+                    (click)="updateStrokeWidth(s.value, true)"
                   >
                     {{ s.value }}
                   </button>
@@ -205,7 +205,8 @@
                 min="1"
                 max="150"
                 [ngModel]="strokeWidth()"
-                (ngModelChange)="strokeWidth.set(+$event)"
+                (pointerdown)="onStrokeSliderStart()"
+                (ngModelChange)="updateStrokeWidth(+$event, false)"
               />
             </div>
           }
@@ -434,21 +435,24 @@
         }
       </div>
 
-      <!-- EDITOR DE TEXTO / POST-IT EN LINEA -->
+      <!-- EDITOR DE TEXTO / POST-IT / FIGURA EN LINEA -->
       @if (inlineEditor(); as editor) {
         <textarea
           #inlineTextarea
           class="inline-editor"
           [class.sticky-mode]="editor.type === 'sticky'"
+          [class.shape-text-mode]="editor.type === 'rect' || editor.type === 'ellipse'"
           [style.left.px]="editor.screenX"
           [style.top.px]="editor.screenY"
-          [style.background]="editor.type === 'sticky' ? editor.fillColor : (textOpaque() ? (api.theme() === 'dark' ? '#1e293b' : '#ffffff') : 'transparent')"
+          [style.width.px]="editor.screenW ?? null"
+          [style.height.px]="editor.screenH ?? null"
+          [style.background]="editor.type === 'sticky' ? editor.fillColor : (editor.type === 'text' && textOpaque() ? (api.theme() === 'dark' ? '#1e293b' : '#ffffff') : 'rgba(15, 23, 42, 0.08)')"
           [style.color]="editor.type === 'sticky' ? '#0f172a' : (editor.color === 'auto' ? (api.theme() === 'dark' ? '#ffffff' : '#000000') : editor.color)"
-          [style.fontFamily]="editor.type === 'text' ? textFontFamily() : 'Segoe UI, sans-serif'"
-          [style.fontSize.px]="editor.type === 'text' ? textFontSize() * zoom() : 15"
-          [style.fontWeight]="editor.type === 'text' && textBold() ? '700' : '400'"
-          [style.fontStyle]="editor.type === 'text' && textItalic() ? 'italic' : 'normal'"
-          [style.textDecoration]="editor.type === 'text' && textUnderline() ? 'underline' : 'none'"
+          [style.fontFamily]="editor.type !== 'sticky' ? textFontFamily() : 'Segoe UI, sans-serif'"
+          [style.fontSize.px]="editor.type !== 'sticky' ? textFontSize() * zoom() : 15"
+          [style.fontWeight]="editor.type !== 'sticky' && textBold() ? '700' : '500'"
+          [style.fontStyle]="editor.type !== 'sticky' && textItalic() ? 'italic' : 'normal'"
+          [style.textDecoration]="editor.type !== 'sticky' && textUnderline() ? 'underline' : 'none'"
           [ngModel]="editor.text"
           (ngModelChange)="inlineEditor.set({ ...editor, text: $event })"
           (blur)="commitInlineEditor()"

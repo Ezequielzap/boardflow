@@ -41,11 +41,13 @@ import {
 
 interface InlineEditorState {
   elementId: string | null;
-  type: 'text' | 'sticky';
+  type: 'text' | 'sticky' | 'rect' | 'ellipse';
   worldX: number;
   worldY: number;
   screenX: number;
   screenY: number;
+  screenW?: number;
+  screenH?: number;
   text: string;
   color: string;
   fillColor?: string;
@@ -190,11 +192,21 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly showTextToolbar = computed(() => {
     if (!this.canEdit()) return false;
     if (this.activeTool() === 'text') return true;
-    if (this.inlineEditor()?.type === 'text') return true;
+    const editorType = this.inlineEditor()?.type;
+    if (editorType === 'text' || editorType === 'rect' || editorType === 'ellipse') {
+      return true;
+    }
     const ids = this.selectedIds();
     if (ids.length > 0) {
       const selected = this.elements().filter((e) => ids.includes(e.id));
-      return selected.length > 0 && selected.every((e) => e.type === 'text');
+      return (
+        selected.length > 0 &&
+        selected.every(
+          (e) =>
+            e.type === 'text' ||
+            ((e.type === 'rect' || e.type === 'ellipse') && Boolean(e.text?.trim())),
+        )
+      );
     }
     return false;
   });
@@ -537,7 +549,40 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.openPopover.set(null);
   }
 
-  // Contextual Text Bar updates (apply to new text AND any selected text!)
+  updateStrokeWidth(value: number, recordHistory = true): void {
+    const clamped = Math.min(150, Math.max(1, Number(value) || 4));
+    this.strokeWidth.set(clamped);
+
+    const ids = this.selectedIds();
+    if (ids.length === 0 || !this.canEdit()) return;
+
+    const strokeTypes = new Set(['stroke', 'line', 'arrow', 'rect', 'ellipse']);
+    const hasResizableStroke = this.elements().some(
+      (e) => ids.includes(e.id) && strokeTypes.has(e.type),
+    );
+    if (!hasResizableStroke) return;
+
+    if (recordHistory) {
+      this.pushHistorySnapshot();
+    }
+    this.elements.update((list) =>
+      list.map((el) => {
+        if (!ids.includes(el.id) || !strokeTypes.has(el.type)) return el;
+        const updated = { ...el, strokeWidth: clamped };
+        this.socket.emitUpsert(updated);
+        return updated;
+      }),
+    );
+    this.scheduleSave();
+  }
+
+  onStrokeSliderStart(): void {
+    if (this.selectedIds().length > 0 && this.canEdit()) {
+      this.pushHistorySnapshot();
+    }
+  }
+
+  // Contextual Text Bar updates (apply to new text AND selected text / shapes with text!)
   updateTextOption(
     patch: Partial<{
       fontFamily: string;
@@ -560,17 +605,26 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     if (patch.textOpaque !== undefined) this.textOpaque.set(patch.textOpaque);
 
-    // Apply live to currently selected text elements
+    // Apply live to currently selected text elements or shapes with text
     const ids = this.selectedIds();
     if (ids.length > 0) {
-      const hasText = this.elements().some(
-        (e) => ids.includes(e.id) && e.type === 'text',
+      const hasEditableText = this.elements().some(
+        (e) =>
+          ids.includes(e.id) &&
+          (e.type === 'text' ||
+            ((e.type === 'rect' || e.type === 'ellipse') && Boolean(e.text?.trim()))),
       );
-      if (hasText) {
+      if (hasEditableText) {
         this.pushHistorySnapshot();
         this.elements.update((list) =>
           list.map((el) => {
-            if (!ids.includes(el.id) || el.type !== 'text') return el;
+            if (!ids.includes(el.id)) return el;
+            if (
+              el.type !== 'text' &&
+              !((el.type === 'rect' || el.type === 'ellipse') && Boolean(el.text?.trim()))
+            ) {
+              return el;
+            }
             const updated: BoardElement = {
               ...el,
               fontFamily: this.textFontFamily(),
@@ -578,7 +632,7 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
               fontBold: this.textBold(),
               fontItalic: this.textItalic(),
               fontUnderline: this.textUnderline(),
-              textOpaque: this.textOpaque(),
+              ...(el.type === 'text' ? { textOpaque: this.textOpaque() } : {}),
             };
             this.socket.emitUpsert(updated);
             return updated;
@@ -590,13 +644,29 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private syncTextBarFromElement(el: BoardElement): void {
-    if (el.type !== 'text') return;
+    if (
+      el.type === 'stroke' ||
+      el.type === 'line' ||
+      el.type === 'arrow' ||
+      el.type === 'rect' ||
+      el.type === 'ellipse'
+    ) {
+      if (el.strokeWidth) this.strokeWidth.set(el.strokeWidth);
+    }
+    if (
+      el.type !== 'text' &&
+      !((el.type === 'rect' || el.type === 'ellipse') && el.text)
+    ) {
+      return;
+    }
     this.textFontFamily.set(el.fontFamily || 'Calibri');
-    this.textFontSize.set(el.fontSize || 28);
+    this.textFontSize.set(el.fontSize || (el.type === 'text' ? 28 : 18));
     this.textBold.set(Boolean(el.fontBold));
     this.textItalic.set(Boolean(el.fontItalic));
     this.textUnderline.set(Boolean(el.fontUnderline));
-    this.textOpaque.set(Boolean(el.textOpaque));
+    if (el.type === 'text') {
+      this.textOpaque.set(Boolean(el.textOpaque));
+    }
   }
 
   resetCanvasBackground(): void {
@@ -1103,20 +1173,32 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
     if (!this.canEdit()) return;
     const world = this.screenToWorld(event.clientX, event.clientY);
     const hit = this.findTopElementAt(world.x, world.y);
-    if (!hit || (hit.type !== 'text' && hit.type !== 'sticky')) return;
+    if (
+      !hit ||
+      (hit.type !== 'text' &&
+        hit.type !== 'sticky' &&
+        hit.type !== 'rect' &&
+        hit.type !== 'ellipse')
+    ) {
+      return;
+    }
 
-    if (hit.type === 'text') {
+    if (hit.type === 'text' || hit.type === 'rect' || hit.type === 'ellipse') {
       this.syncTextBarFromElement(hit);
     }
 
-    const screen = this.worldToScreen(hit.x ?? 0, hit.y ?? 0);
+    const bounds = getElementBounds(hit);
+    const screen = this.worldToScreen(bounds.minX, bounds.minY);
+    const isShape = hit.type === 'rect' || hit.type === 'ellipse';
     this.inlineEditor.set({
       elementId: hit.id,
       type: hit.type,
-      worldX: hit.x ?? 0,
-      worldY: hit.y ?? 0,
+      worldX: bounds.minX,
+      worldY: bounds.minY,
       screenX: screen.x,
       screenY: screen.y,
+      screenW: isShape ? Math.max(80, (bounds.maxX - bounds.minX) * this.zoom()) : undefined,
+      screenH: isShape ? Math.max(46, (bounds.maxY - bounds.minY) * this.zoom()) : undefined,
       text: hit.text || '',
       color: hit.color,
       fillColor: hit.fillColor,
@@ -1164,7 +1246,8 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
     this.pushHistorySnapshot();
 
     if (editor.elementId) {
-      if (!text) {
+      const isShape = editor.type === 'rect' || editor.type === 'ellipse';
+      if (!text && !isShape) {
         this.elements.update((list) => list.filter((e) => e.id !== editor.elementId));
         this.socket.emitDelete(editor.elementId);
       } else {
@@ -1173,7 +1256,7 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
           list.map((e) => {
             if (e.id === editor.elementId) {
               updated =
-                e.type === 'text'
+                e.type === 'text' || e.type === 'rect' || e.type === 'ellipse'
                   ? {
                       ...e,
                       text,
@@ -1182,7 +1265,7 @@ export class BoardComponent implements OnInit, AfterViewInit, OnDestroy {
                       fontBold: this.textBold(),
                       fontItalic: this.textItalic(),
                       fontUnderline: this.textUnderline(),
-                      textOpaque: this.textOpaque(),
+                      ...(e.type === 'text' ? { textOpaque: this.textOpaque() } : {}),
                     }
                   : { ...e, text };
               return updated;

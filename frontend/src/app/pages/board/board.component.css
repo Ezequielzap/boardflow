@@ -603,6 +603,13 @@
   box-shadow: var(--shadow-md);
 }
 
+.inline-editor.shape-text-mode {
+  text-align: center;
+  padding: 12px;
+  resize: none;
+  border-radius: 6px;
+}
+
 /* ZOOM BAR */
 .zoom-bar {
   position: absolute;

@@ -111,17 +111,24 @@ export function drawElement(
       const y = el.y ?? 0;
       const w = el.width ?? 0;
       const h = el.height ?? 0;
+      const nx = w < 0 ? x + w : x;
+      const ny = h < 0 ? y + h : y;
+      const nw = Math.abs(w);
+      const nh = Math.abs(h);
       ctx.beginPath();
       if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(x, y, w, h, 4);
+        ctx.roundRect(nx, ny, nw, nh, 4);
       } else {
-        ctx.rect(x, y, w, h);
+        ctx.rect(nx, ny, nw, nh);
       }
       if (el.fillColor) {
         ctx.fillStyle = resolveInkColor(el.fillColor, theme);
         ctx.fill();
       }
       ctx.stroke();
+      if (el.text && el.text.trim()) {
+        drawCenteredShapeText(ctx, el, theme, nx, ny, nw, nh, 16);
+      }
       break;
     }
 
@@ -130,12 +137,16 @@ export function drawElement(
       const y = el.y ?? 0;
       const w = el.width ?? 0;
       const h = el.height ?? 0;
+      const nx = w < 0 ? x + w : x;
+      const ny = h < 0 ? y + h : y;
+      const nw = Math.abs(w);
+      const nh = Math.abs(h);
       ctx.beginPath();
       ctx.ellipse(
-        x + w / 2,
-        y + h / 2,
-        Math.abs(w / 2),
-        Math.abs(h / 2),
+        nx + nw / 2,
+        ny + nh / 2,
+        nw / 2,
+        nh / 2,
         0,
         0,
         Math.PI * 2,
@@ -145,6 +156,9 @@ export function drawElement(
         ctx.fill();
       }
       ctx.stroke();
+      if (el.text && el.text.trim()) {
+        drawCenteredShapeText(ctx, el, theme, nx, ny, nw, nh, nw * 0.14);
+      }
       break;
     }
 
@@ -257,6 +271,68 @@ export function drawElement(
       break;
     }
   }
+
+  ctx.restore();
+}
+
+function pickContrastInk(hexOrColor: string): string {
+  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hexOrColor.trim());
+  if (!m) return '#ffffff';
+  const r = parseInt(m[1], 16);
+  const g = parseInt(m[2], 16);
+  const b = parseInt(m[3], 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.58 ? '#0f172a' : '#ffffff';
+}
+
+function drawCenteredShapeText(
+  ctx: CanvasRenderingContext2D,
+  el: BoardElement,
+  theme: ThemeMode,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  padX: number,
+): void {
+  const size = el.fontSize || 18;
+  const family = el.fontFamily || 'Calibri';
+  const weight = el.fontBold ? '700' : '500';
+  const style = el.fontItalic ? 'italic' : 'normal';
+  ctx.font = `${style} ${weight} ${size}px "${family}", 'Segoe UI', sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const ink = el.fillColor
+    ? pickContrastInk(resolveInkColor(el.fillColor, theme))
+    : resolveInkColor(el.color, theme);
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+
+  const maxW = Math.max(24, w - padX * 2);
+  const lines = wrapText(ctx, el.text || '', maxW);
+  const lineHeight = size * 1.28;
+  const totalH = lines.length * lineHeight;
+  const startY = y + h / 2 - totalH / 2 + lineHeight / 2;
+  const centerX = x + w / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 4, y + 4, Math.max(0, w - 8), Math.max(0, h - 8));
+  ctx.clip();
+
+  lines.forEach((line, idx) => {
+    const ly = startY + idx * lineHeight;
+    ctx.fillText(line, centerX, ly);
+    if (el.fontUnderline && line.length > 0) {
+      const lw = ctx.measureText(line).width;
+      ctx.lineWidth = Math.max(1.2, size * 0.06);
+      ctx.beginPath();
+      ctx.moveTo(centerX - lw / 2, ly + size * 0.48);
+      ctx.lineTo(centerX + lw / 2, ly + size * 0.48);
+      ctx.stroke();
+    }
+  });
 
   ctx.restore();
 }
